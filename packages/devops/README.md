@@ -268,23 +268,27 @@ class ShopifyImportCheck extends ClientFacingCheck
 ```php
 MailCheck::new()
     ->timeoutInSeconds(5)
-    ->checkConnectionEveryMinutes(15),
+    ->checkConnectionEveryMinutes(15)
+    ->retryFailedConnectionEveryMinutes(5),
 ```
 
-Both values are the defaults.
+The three values are the defaults.
 
 | Default mailer | Result |
 |---|---|
 | `log` or `array` transport, in production | `failed`, "Emails are written to the log, not sent" |
 | `log` or `array` transport, in another environment | `ok` |
+| `failover` or `roundrobin` whose mailers are all `log` or `array`, in production | `failed`, "Emails are written to the log, not sent" |
+| a mailer Laravel cannot build: unknown transport, driver that is not installed, `failover` that lists itself | `failed`, "The mail configuration is invalid" |
 | SMTP | `ok` when the server accepts the login, `failed` when the connection or the login fails |
 | any other transport (SES, an API driver, `failover`) | `ok`, the transport is not contacted |
 
-- The SMTP login opens a connection, so a successful one is kept for 15 minutes in the default cache store and the server is contacted once per interval. A failed login is tried again at the next run, so the check turns `ok` within a minute of the fix. `checkConnectionEveryMinutes(0)` contacts the server at every run.
+- The SMTP login opens a connection, so its outcome is kept in the default cache store: 15 minutes for a successful login, 5 minutes for a failed one. Between two contacts the check reports the kept outcome. A value of `0` contacts the server at every run.
+- After a fix, the check turns `ok` within 5 minutes. Corrected credentials, or another host or port, are verified at the next run.
 - Do not slow the check down with `->everyFifteenMinutes()`. laravel-health stores a check it does not run as `skipped`, so the portal would show `skipped` 14 minutes out of 15, whatever the last result was.
-- The server gets 5 seconds to answer, so a slow one does not block `health:check`.
-- The `meta` carries `mailer`, and for SMTP `host`, `port` and `connection_checked_at` (when the login last succeeded). A failure adds `failure` (`not_sent` or `connection_failed`), and for SMTP the `reason` given by the server and its `code`, such as `535`. The username and the password are replaced by `***`: with Postmark, the username is the server token.
-- The SMTP login needs Symfony Mailer 6.1 or later, so Laravel 9 and later. On Laravel 8, only the mailer type is verified.
+- The server gets 5 seconds to answer, so a slow one does not block `health:check`. The delay applies to each answer, not to the whole login. A server that slows down after a refused login, as Postmark does, makes the next login method time out: the `reason` then starts with the refusal (`Login refused by the SMTP server: "535 ..."`). Such a contact takes about 15 seconds, which is why a failed login is only tried again every 5 minutes.
+- The `meta` carries `mailer`, and for SMTP `host`, `port` and `connection_checked_at` (when the server was last contacted). A failure adds `failure` (`not_sent`, `not_configured` or `connection_failed`) and, except for `not_sent`, its `reason`: the error of Laravel, or the answer of the SMTP server with its `code`, such as `535`. The username and the password are replaced by `***`: with Postmark, the username is the server token.
+- The SMTP login needs Symfony Mailer 6.1 or later. Laravel 10 and later require it, and Laravel 9 installs it on PHP 8.1 and later. On Laravel 8, and on Laravel 9 with Symfony Mailer 6.0, only the mailer type is verified.
 
 To verify the connection by hand, without sending an email:
 
