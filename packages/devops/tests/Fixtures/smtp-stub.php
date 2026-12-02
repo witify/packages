@@ -50,9 +50,18 @@ while (($line = fgets($connection)) !== false) {
     } elseif (strpos($command, 'AUTH') === 0) {
         $logins++;
 
-        if ($logins === 1) {
+        // The order of the login methods depends on the version of Symfony
+        // Mailer: PLAIN carries the credentials in the command, LOGIN asks
+        // for them in two steps.
+        if ($logins > 1) {
+            continue;
+        }
+
+        if (strpos($command, 'AUTH LOGIN') === 0) {
             $expectsUsername = true;
             fwrite($connection, "334 VXNlcm5hbWU6\r\n");
+        } else {
+            fwrite($connection, "535 5.7.8 Error: authentication failed\r\n");
         }
     } elseif ($command === 'QUIT') {
         fwrite($connection, "221 bye\r\n");
