@@ -5,9 +5,35 @@ on:
     branches: [main]
     tags: ["v*"]
 
+# Runs one at a time, so two runs never force-push at once. GitHub may replace a pending
+# run with a newer one: the tag job tags each release on its own commit, so none is lost.
+concurrency:
+  group: split
+  cancel-in-progress: false
+
 jobs:
+  tag:
+    name: Tag the release
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # A tag pushed with GITHUB_TOKEN starts no other workflow, so the split jobs below
+      # push the new tags to the split repositories themselves.
+      - name: Tag the releases announced in CHANGELOG.md
+        run: bash .github/scripts/release-tag.sh
+
   split:
     name: ${{ matrix.package }}
+    needs: tag
+    if: ${{ !cancelled() && (needs.tag.result == 'success' || needs.tag.result == 'skipped') }}
     runs-on: ubuntu-latest
 
     strategy:
@@ -43,6 +69,23 @@ jobs:
 
           git push --force "$remote" "${split_sha}:refs/heads/main"
 
+          # Every version tag, prereleases included, that the split repository lacks, each
+          # split at its own commit: the tags the tag job just created, those pushed by hand,
+          # and those of a failed or replaced run, so the next run finishes the release.
+          tags=$(git tag -l 'v*' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$' || true)
           if [[ "$GITHUB_REF" == refs/tags/* ]]; then
-            git push "$remote" "${split_sha}:refs/tags/${GITHUB_REF#refs/tags/}"
+            tags+=$'\n'"${GITHUB_REF#refs/tags/}"
           fi
+          remote_tags=$(git ls-remote --tags --refs "$remote" | sed 's#.*refs/tags/##')
+
+          for tag in $(sort -uV <<< "$tags"); do
+            if grep -qxF "$tag" <<< "$remote_tags"; then
+              continue
+            fi
+            if ! git cat-file -e "${tag}^{commit}:packages/${PACKAGE}" 2> /dev/null; then
+              continue
+            fi
+
+            tag_sha=$(git subtree split --prefix="packages/${PACKAGE}" "${tag}^{commit}")
+            git push "$remote" "${tag_sha}:refs/tags/${tag}"
+          done
