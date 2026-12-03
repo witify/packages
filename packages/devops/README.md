@@ -4,7 +4,7 @@ Health endpoint that reports the state of a Laravel application to the Witify po
 
 The package exposes `GET /api/devops/health`, protected by a bearer token. The response carries the latest results of the [spatie/laravel-health](https://github.com/spatie/laravel-health) checks registered by the application, plus the metadata the portal needs to link the application to its GitHub repository, Sentry projects, hosting and backup bucket.
 
-It also ships two generic checks, `CpuCheck` and `FailedJobsCheck`, and the `ClientFacingCheck` base class for checks whose label and message are shown to the client in French and English.
+It also ships three generic checks, `CpuCheck`, `FailedJobsCheck` and `MailCheck`, and the `ClientFacingCheck` base class for checks whose label and message are shown to the client in French and English.
 
 ## Requirements
 
@@ -67,6 +67,7 @@ use Spatie\Health\Checks\Checks\UsedDiskSpaceCheck;
 use Spatie\Health\Facades\Health;
 use Witify\Devops\Checks\CpuCheck;
 use Witify\Devops\Checks\FailedJobsCheck;
+use Witify\Devops\Checks\MailCheck;
 
 class HealthServiceProvider extends ServiceProvider
 {
@@ -75,6 +76,7 @@ class HealthServiceProvider extends ServiceProvider
         Health::checks([
             CpuCheck::new(),
             FailedJobsCheck::new(),
+            MailCheck::new(),
             UsedDiskSpaceCheck::new(),
             DatabaseCheck::new(),
             DebugModeCheck::new(),
@@ -92,6 +94,8 @@ class HealthServiceProvider extends ServiceProvider
 ```
 
 Keep only the checks that apply. An application without a queue worker has no `QueueCheck`, an application without Redis has no `RedisCheck`. The portal displays whatever the application reports.
+
+`MailCheck` verifies that the application sends its emails. In production it fails when the default mailer is `log` or `array`, which record the emails instead of sending them. With an SMTP mailer it also connects, starts TLS and logs in, then disconnects, without sending an email. See [Mail check](#mail-check).
 
 On Laravel Cloud, leave out `UsedDiskSpaceCheck`: the disk is the container's, rebuilt on every deploy and filled mostly by the deployed image, so its percentage warns about nothing you can act on. Laravel 11 and later detect Cloud with `laravel_cloud()`, for example `laravel_cloud() ? null : UsedDiskSpaceCheck::new()` in a list you filter.
 
@@ -113,6 +117,7 @@ protected function schedule(Schedule $schedule): void
 {
     $schedule->command('health:check')->everyMinute();
     $schedule->command('health:schedule-check-heartbeat')->everyMinute();
+    $schedule->command('health:queue-check-heartbeat')->everyMinute();
     $schedule->command('model:prune', ['--model' => \Spatie\Health\Models\HealthCheckResultHistoryItem::class])->daily();
 }
 ```
@@ -125,10 +130,11 @@ use Spatie\Health\Models\HealthCheckResultHistoryItem;
 
 Schedule::command('health:check')->everyMinute();
 Schedule::command('health:schedule-check-heartbeat')->everyMinute();
+Schedule::command('health:queue-check-heartbeat')->everyMinute();
 Schedule::command('model:prune', ['--model' => HealthCheckResultHistoryItem::class])->daily();
 ```
 
-The heartbeat line is only needed when `ScheduleCheck` is registered.
+The `health:schedule-check-heartbeat` line is only needed when `ScheduleCheck` is registered, and the `health:queue-check-heartbeat` line only when `QueueCheck` is registered. Without its heartbeat, the check fails.
 
 ### 4. Verify
 
@@ -254,6 +260,41 @@ class ShopifyImportCheck extends ClientFacingCheck
 ```
 
 `clientMessage()` rebuilds the message from the stored `meta` because the portal reads stored results, not the `Result` returned by `run()`. Use `LocalizedTextData::fromTranslation()` and `fromTranslationChoice()` when the texts live in language files.
+
+## Mail check
+
+`MailCheck` reports an application that does not send its emails, for example a server left with `MAIL_MAILER=log`: Laravel then writes each email to the log and sends nothing.
+
+```php
+MailCheck::new()
+    ->timeoutInSeconds(5)
+    ->checkConnectionEveryMinutes(15)
+    ->retryFailedConnectionEveryMinutes(5),
+```
+
+The three values are the defaults.
+
+| Default mailer | Result |
+|---|---|
+| `log` or `array` transport, in production | `failed`, "Emails are written to the log, not sent" |
+| `log` or `array` transport, in another environment | `ok` |
+| `failover` or `roundrobin` whose mailers are all `log` or `array`, in production | `failed`, "Emails are written to the log, not sent" |
+| a mailer Laravel cannot build: unknown transport, driver that is not installed, `failover` that lists itself | `failed`, "The mail configuration is invalid" |
+| SMTP | `ok` when the server accepts the login, `failed` when the connection or the login fails |
+| any other transport (SES, an API driver, `failover`) | `ok`, the transport is not contacted |
+
+- The SMTP login opens a connection, so its outcome is kept in the default cache store: 15 minutes for a successful login, 5 minutes for a failed one. Between two contacts the check reports the kept outcome. A value of `0` contacts the server at every run.
+- After a fix, the check turns `ok` within 5 minutes. Corrected credentials, or another host or port, are verified at the next run.
+- Do not slow the check down with `->everyFifteenMinutes()`. laravel-health stores a check it does not run as `skipped`, so the portal would show `skipped` 14 minutes out of 15, whatever the last result was.
+- The server gets 5 seconds to answer, so a slow one does not block `health:check`. The delay applies to each answer, not to the whole login. A server that slows down after a refused login, as Postmark does, makes the next login method time out: the `reason` then starts with the refusal (`Login refused by the SMTP server: "535 ..."`). Such a contact takes about 15 seconds, which is why a failed login is only tried again every 5 minutes.
+- The `meta` carries `mailer`, and for SMTP `host`, `port` and `connection_checked_at` (when the server was last contacted). A failure adds `failure` (`not_sent`, `not_configured` or `connection_failed`) and, except for `not_sent`, its `reason`: the error of Laravel, or the answer of the SMTP server with its `code`, such as `535`. The username and the password are replaced by `***`: with Postmark, the username is the server token.
+- The SMTP login needs Symfony Mailer 6.1 or later. Laravel 10 and later require it, and Laravel 9 installs it on PHP 8.1 and later. On Laravel 8, and on Laravel 9 with Symfony Mailer 6.0, only the mailer type is verified.
+
+To verify the connection by hand, without sending an email:
+
+```bash
+php artisan tinker --execute '$transport = Mail::mailer()->getSymfonyTransport(); $transport->start(); echo "ok", PHP_EOL; $transport->stop();'
+```
 
 ## Developer console
 
