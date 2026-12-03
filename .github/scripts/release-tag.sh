@@ -7,10 +7,10 @@
 # heading: the merge of its release pull request. A pending run that GitHub replaced
 # with a newer one therefore loses no release, and no release takes a later merge.
 #
-# Writes to GITHUB_OUTPUT "tags": the releases of this push, created now or already
-# there, so that a rerun pushes again the tags a failed split left out.
+# The split jobs then push to each split repository every tag it lacks, so a rerun
+# finishes a release that a failed split left incomplete.
 #
-# Env: GITHUB_SHA, GITHUB_OUTPUT, BEFORE (the previous tip of main, may be empty).
+# Env: GITHUB_SHA.
 set -euo pipefail
 
 changelog=CHANGELOG.md
@@ -58,25 +58,6 @@ for version in $(printf '%s\n' ${announced[@]+"${announced[@]}"} | sort -uV); do
   echo "Released ${tag} on ${commit}."
 done
 
-# The commits of this push: from the previous tip of main, when known, to this one.
-if [[ -n "${BEFORE:-}" && ! "$BEFORE" =~ ^0+$ ]] && git cat-file -e "${BEFORE}^{commit}" 2> /dev/null; then
-  commits=$(git rev-list "${BEFORE}..${GITHUB_SHA}")
-else
-  commits="$GITHUB_SHA"
+if [[ ${#created[@]} -eq 0 ]]; then
+  echo "No new release."
 fi
-
-existing=()
-for commit in $commits; do
-  while read -r tag; do
-    [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] && existing+=("$tag")
-  done < <(git tag --points-at "$commit")
-done
-
-tags=$(printf '%s\n' ${created[@]+"${created[@]}"} ${existing[@]+"${existing[@]}"} | grep . | sort -uV | tr '\n' ' ' || true)
-tags="${tags% }"
-
-if [[ -z "$tags" ]]; then
-  echo "No release in this push."
-fi
-
-echo "tags=${tags}" >> "$GITHUB_OUTPUT"

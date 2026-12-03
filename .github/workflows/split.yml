@@ -20,20 +20,14 @@ jobs:
     permissions:
       contents: write
 
-    outputs:
-      tags: ${{ steps.tag.outputs.tags }}
-
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
-      # A tag pushed with GITHUB_TOKEN starts no other workflow, so the split job below
-      # pushes the tags of this push to the split repositories itself.
+      # A tag pushed with GITHUB_TOKEN starts no other workflow, so the split jobs below
+      # push the new tags to the split repositories themselves.
       - name: Tag the releases announced in CHANGELOG.md
-        id: tag
-        env:
-          BEFORE: ${{ github.event.before }}
         run: bash .github/scripts/release-tag.sh
 
   split:
@@ -66,7 +60,6 @@ jobs:
       - name: Push packages/${{ matrix.package }} to witify/${{ matrix.package }}
         env:
           PACKAGE: ${{ matrix.package }}
-          RELEASE_TAGS: ${{ needs.tag.outputs.tags }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -76,16 +69,20 @@ jobs:
 
           git push --force "$remote" "${split_sha}:refs/heads/main"
 
-          # A tag pushed by hand, or the releases of this push from the tag job, each
-          # split at its own commit.
-          tags="$RELEASE_TAGS"
+          # Every stable tag of this history that the split repository lacks, each split
+          # at its own commit: the tags the tag job just created, and those a failed run
+          # left out, so a rerun finishes the release. A tag pushed by hand too.
+          tags=$(git tag -l 'v*' --merged HEAD | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' || true)
           if [[ "$GITHUB_REF" == refs/tags/* ]]; then
-            tags="${GITHUB_REF#refs/tags/}"
+            tags+=$'\n'"${GITHUB_REF#refs/tags/}"
           fi
+          remote_tags=$(git ls-remote --tags --refs "$remote" | sed 's#.*refs/tags/##')
 
-          for tag in $tags; do
+          for tag in $(sort -uV <<< "$tags"); do
+            if grep -qxF "$tag" <<< "$remote_tags"; then
+              continue
+            fi
             if ! git cat-file -e "${tag}^{commit}:packages/${PACKAGE}" 2> /dev/null; then
-              echo "packages/${PACKAGE} does not exist at ${tag}, skipped."
               continue
             fi
 
