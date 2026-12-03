@@ -5,7 +5,8 @@ on:
     branches: [main]
     tags: ["v*"]
 
-# Runs one at a time, in push order, so an older run never force-pushes over a newer one.
+# Runs one at a time, so two runs never force-push at once. GitHub may replace a pending
+# run with a newer one: the tag job tags each release on its own commit, so none is lost.
 concurrency:
   group: split
   cancel-in-progress: false
@@ -20,49 +21,20 @@ jobs:
       contents: write
 
     outputs:
-      tag: ${{ steps.tag.outputs.tag }}
+      tags: ${{ steps.tag.outputs.tags }}
 
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
-      # The first version heading of CHANGELOG.md, for example "## [1.8.0] - 2026-12-03",
-      # is the release. When its tag does not exist yet, it is created on this commit.
       # A tag pushed with GITHUB_TOKEN starts no other workflow, so the split job below
-      # pushes it to the split repositories itself.
-      - name: Create the tag of the version in CHANGELOG.md
+      # pushes the tags of this push to the split repositories itself.
+      - name: Tag the releases announced in CHANGELOG.md
         id: tag
-        run: |
-          version=$(grep -m1 -oE '^## \[[0-9]+\.[0-9]+\.[0-9]+\]' CHANGELOG.md | tr -d '#[] ' || true)
-
-          if [[ -z "$version" ]]; then
-            echo "No version heading in CHANGELOG.md, nothing to release."
-            exit 0
-          fi
-
-          tag="v${version}"
-
-          if git rev-parse -q --verify "refs/tags/${tag}" > /dev/null; then
-            echo "${tag} already exists, nothing to release."
-            exit 0
-          fi
-
-          latest=$(git tag -l 'v[0-9]*' | sort -V | tail -n1)
-
-          if [[ -n "$latest" && "$(printf '%s\n%s\n' "$latest" "$tag" | sort -V | tail -n1)" != "$tag" ]]; then
-            echo "::error::CHANGELOG.md announces ${tag}, which is not newer than ${latest}."
-            exit 1
-          fi
-
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-
-          git tag -a "$tag" -m "Release ${tag}" "$GITHUB_SHA"
-          git push origin "refs/tags/${tag}"
-
-          echo "tag=${tag}" >> "$GITHUB_OUTPUT"
-          echo "Released ${tag}."
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: bash .github/scripts/release-tag.sh
 
   split:
     name: ${{ matrix.package }}
@@ -94,7 +66,7 @@ jobs:
       - name: Push packages/${{ matrix.package }} to witify/${{ matrix.package }}
         env:
           PACKAGE: ${{ matrix.package }}
-          RELEASE_TAG: ${{ needs.tag.outputs.tag }}
+          RELEASE_TAGS: ${{ needs.tag.outputs.tags }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -104,12 +76,19 @@ jobs:
 
           git push --force "$remote" "${split_sha}:refs/heads/main"
 
-          # A tag pushed by hand, or the one the tag job just created.
-          tag="$RELEASE_TAG"
+          # A tag pushed by hand, or the releases of this push from the tag job, each
+          # split at its own commit.
+          tags="$RELEASE_TAGS"
           if [[ "$GITHUB_REF" == refs/tags/* ]]; then
-            tag="${GITHUB_REF#refs/tags/}"
+            tags="${GITHUB_REF#refs/tags/}"
           fi
 
-          if [[ -n "$tag" ]]; then
-            git push "$remote" "${split_sha}:refs/tags/${tag}"
-          fi
+          for tag in $tags; do
+            if ! git cat-file -e "${tag}^{commit}:packages/${PACKAGE}" 2> /dev/null; then
+              echo "packages/${PACKAGE} does not exist at ${tag}, skipped."
+              continue
+            fi
+
+            tag_sha=$(git subtree split --prefix="packages/${PACKAGE}" "${tag}^{commit}")
+            git push "$remote" "${tag_sha}:refs/tags/${tag}"
+          done

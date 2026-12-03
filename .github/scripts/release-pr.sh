@@ -7,7 +7,7 @@
 # When Unreleased is empty, it closes that pull request. Merging the pull request is the
 # release: split.yml then tags the version.
 #
-# The next version follows the latest tag:
+# The next version follows the latest release, tagged or already merged in CHANGELOG.md:
 #   major  UPGRADE.md changed since that tag
 #   minor  Unreleased has an Added, Changed, Deprecated or Removed section
 #   patch  otherwise (Fixed, Security)
@@ -32,8 +32,11 @@ if ! grep -vE '^[[:space:]]*(###.*)?$' <<< "$unreleased" | grep -q .; then
   exit 0
 fi
 
-latest=$(git tag -l 'v[0-9]*.[0-9]*.[0-9]*' | sort -V | tail -n1)
-current="${latest#v}"
+# The latest stable tag, or a newer version already merged in CHANGELOG.md whose tag
+# split.yml has not created yet.
+latest=$(git tag -l 'v*' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n1 || true)
+merged=$(grep -oE '^## \[[0-9]+\.[0-9]+\.[0-9]+\]' "$changelog" | tr -d '#[] ' | sort -V | tail -n1 || true)
+current=$(printf '%s\n' "${latest#v}" "$merged" | grep . | sort -V | tail -n1 || true)
 current="${current:-0.0.0}"
 IFS=. read -r major minor patch <<< "$current"
 
@@ -48,7 +51,7 @@ else
   version="${major}.${minor}.$((patch + 1))"
 fi
 
-echo "Latest release ${latest:-none}, next ${version} (${bump})."
+echo "Latest release ${current}, next ${version} (${bump})."
 
 git config user.name "github-actions[bot]"
 git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -66,7 +69,7 @@ git push -q --force origin "$branch"
 
 body=$(mktemp)
 {
-  echo "Merging this pull request releases **v${version}** (${bump}, after ${latest:-no release}): \`split.yml\` tags the merge commit and pushes the tag to every split repository, then Packagist publishes it."
+  echo "Merging this pull request releases **v${version}** (${bump}, after v${current}): \`split.yml\` tags the merge commit and pushes the tag to every split repository, then Packagist publishes it."
   echo
   echo "The only change is in \`CHANGELOG.md\`: \`Unreleased\` becomes \`[${version}] - ${today}\`. Every merge to \`${base}\` refreshes this pull request, its version and its date. For another version, edit the heading here just before merging."
   echo
