@@ -69,10 +69,10 @@ jobs:
 
           git push --force "$remote" "${split_sha}:refs/heads/main"
 
-          # Every stable tag of this history that the split repository lacks, each split
-          # at its own commit: the tags the tag job just created, and those a failed run
-          # left out, so a rerun finishes the release. A tag pushed by hand too.
-          tags=$(git tag -l 'v*' --merged HEAD | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' || true)
+          # Every version tag, prereleases included, that the split repository lacks, each
+          # split at its own commit: the tags the tag job just created, those pushed by hand,
+          # and those of a failed or replaced run, so the next run finishes the release.
+          tags=$(git tag -l 'v*' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$' || true)
           if [[ "$GITHUB_REF" == refs/tags/* ]]; then
             tags+=$'\n'"${GITHUB_REF#refs/tags/}"
           fi
