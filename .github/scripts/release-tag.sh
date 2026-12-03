@@ -49,7 +49,7 @@ for version in $(printf '%s\n' ${announced[@]+"${announced[@]}"} | sort -uV); do
   fi
 
   heading="^## \[${version//./\\.}\]"
-  commit=$(git log --first-parent --diff-merges=first-parent --reverse --format=%H -G "$heading" "$GITHUB_SHA" -- "$changelog" | head -n1)
+  commit=$(git log --first-parent --diff-merges=first-parent --reverse --format=%H -G "$heading" "$GITHUB_SHA" -- "$changelog" | awk 'NR == 1')
   commit="${commit:-$GITHUB_SHA}"
 
   git tag -a "$tag" -m "Release ${tag}" "$commit"
