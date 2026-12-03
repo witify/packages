@@ -8,7 +8,7 @@
 # release: split.yml then tags the version.
 #
 # The next version follows the latest release, tagged or already merged in CHANGELOG.md:
-#   major  UPGRADE.md changed since that tag
+#   major  UPGRADE.md changed since that release
 #   minor  Unreleased has an Added, Changed, Deprecated or Removed section
 #   patch  otherwise (Fixed, Security)
 #
@@ -40,7 +40,15 @@ current=$(printf '%s\n' "${latest#v}" "$merged" | grep . | sort -V | tail -n1 ||
 current="${current:-0.0.0}"
 IFS=. read -r major minor patch <<< "$current"
 
-if [[ -n "$latest" ]] && ! git diff --quiet "$latest" HEAD -- UPGRADE.md 2> /dev/null; then
+# UPGRADE.md is compared with that release: its tag, or for a merged version still
+# without one, the commit of main that added its heading.
+since="$latest"
+if [[ -n "$merged" && "v${current}" != "$latest" ]]; then
+  heading="^## \[${current//./\\.}\]"
+  since=$(git log --first-parent --diff-merges=first-parent --reverse --format=%H -G "$heading" HEAD -- "$changelog" | head -n1)
+fi
+
+if [[ -n "$since" ]] && ! git diff --quiet "$since" HEAD -- UPGRADE.md 2> /dev/null; then
   bump=major
   version="$((major + 1)).0.0"
 elif grep -qE '^### (Added|Changed|Deprecated|Removed)' <<< "$unreleased"; then
