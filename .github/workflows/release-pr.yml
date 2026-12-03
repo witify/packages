@@ -12,6 +12,8 @@ concurrency:
 jobs:
   release-pr:
     name: Open or refresh the release pull request
+    # A manual run on another branch would build release/next from a commit not on main.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
 
     permissions:

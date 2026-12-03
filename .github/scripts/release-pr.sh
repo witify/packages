@@ -45,7 +45,7 @@ IFS=. read -r major minor patch <<< "$current"
 since="$latest"
 if [[ -n "$merged" && "v${current}" != "$latest" ]]; then
   heading="^## \[${current//./\\.}\]"
-  since=$(git log --first-parent --diff-merges=first-parent --reverse --format=%H -G "$heading" HEAD -- "$changelog" | head -n1)
+  since=$(git log --first-parent --diff-merges=first-parent --reverse --format=%H -G "$heading" HEAD -- "$changelog" | awk 'NR == 1')
 fi
 
 if [[ -n "$since" ]] && ! git diff --quiet "$since" HEAD -- UPGRADE.md 2> /dev/null; then
