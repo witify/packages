@@ -4,6 +4,8 @@ All notable changes to the packages are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-12-03
+
 ### Added
 
 - `witify/devops`: `MailCheck` reports an application that does not send its emails. In production it fails when the default mailer is `log` or `array`. It fails in any environment when Laravel cannot build the mailer, for example when its driver is not installed. With an SMTP mailer it connects, starts TLS and logs in without sending an email, and fails with the reason of the server in its `meta`, credentials removed. A successful login is kept for 15 minutes and a failed one for 5 minutes, so the server is not contacted at every run. The label and the message are sent to the portal in French and English.
