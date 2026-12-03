@@ -5,9 +5,69 @@ on:
     branches: [main]
     tags: ["v*"]
 
+# Runs one at a time, in push order, so an older run never force-pushes over a newer one.
+concurrency:
+  group: split
+  cancel-in-progress: false
+
 jobs:
+  tag:
+    name: Tag the release
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: write
+
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # The first version heading of CHANGELOG.md, for example "## [1.8.0] - 2026-12-03",
+      # is the release. When its tag does not exist yet, it is created on this commit.
+      # A tag pushed with GITHUB_TOKEN starts no other workflow, so the split job below
+      # pushes it to the split repositories itself.
+      - name: Create the tag of the version in CHANGELOG.md
+        id: tag
+        run: |
+          version=$(grep -m1 -oE '^## \[[0-9]+\.[0-9]+\.[0-9]+\]' CHANGELOG.md | tr -d '#[] ' || true)
+
+          if [[ -z "$version" ]]; then
+            echo "No version heading in CHANGELOG.md, nothing to release."
+            exit 0
+          fi
+
+          tag="v${version}"
+
+          if git rev-parse -q --verify "refs/tags/${tag}" > /dev/null; then
+            echo "${tag} already exists, nothing to release."
+            exit 0
+          fi
+
+          latest=$(git tag -l 'v[0-9]*' | sort -V | tail -n1)
+
+          if [[ -n "$latest" && "$(printf '%s\n%s\n' "$latest" "$tag" | sort -V | tail -n1)" != "$tag" ]]; then
+            echo "::error::CHANGELOG.md announces ${tag}, which is not newer than ${latest}."
+            exit 1
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git tag -a "$tag" -m "Release ${tag}" "$GITHUB_SHA"
+          git push origin "refs/tags/${tag}"
+
+          echo "tag=${tag}" >> "$GITHUB_OUTPUT"
+          echo "Released ${tag}."
+
   split:
     name: ${{ matrix.package }}
+    needs: tag
+    if: ${{ !cancelled() && (needs.tag.result == 'success' || needs.tag.result == 'skipped') }}
     runs-on: ubuntu-latest
 
     strategy:
@@ -34,6 +94,7 @@ jobs:
       - name: Push packages/${{ matrix.package }} to witify/${{ matrix.package }}
         env:
           PACKAGE: ${{ matrix.package }}
+          RELEASE_TAG: ${{ needs.tag.outputs.tag }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -43,6 +104,12 @@ jobs:
 
           git push --force "$remote" "${split_sha}:refs/heads/main"
 
+          # A tag pushed by hand, or the one the tag job just created.
+          tag="$RELEASE_TAG"
           if [[ "$GITHUB_REF" == refs/tags/* ]]; then
-            git push "$remote" "${split_sha}:refs/tags/${GITHUB_REF#refs/tags/}"
+            tag="${GITHUB_REF#refs/tags/}"
+          fi
+
+          if [[ -n "$tag" ]]; then
+            git push "$remote" "${split_sha}:refs/tags/${tag}"
           fi

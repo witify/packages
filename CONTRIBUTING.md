@@ -76,9 +76,10 @@ gh secret set SPLIT_KEY_<NAME> --repo witify/packages < <name>
 
 To release:
 
-1. Move the `Unreleased` section of `CHANGELOG.md` under the new version and date.
-2. Merge to `main`, then tag: `git tag v1.2.0 && git push origin v1.2.0`.
-3. The split workflow creates the same tag on every split repository, and Packagist picks it up through the GitHub hook.
+1. In `CHANGELOG.md`, rename the `Unreleased` section to the new version and date, for example `## [1.2.0] - 2026-09-30`, and add an empty `## [Unreleased]` above it. Do it in the pull request of the change or in a small one of its own.
+2. Merge to `main`. The split workflow reads the first version heading of `CHANGELOG.md` and, when its tag does not exist yet, creates `v1.2.0` on the merge commit and pushes the same tag to every split repository. Packagist picks it up through the GitHub hook.
+
+A merge that only adds to `Unreleased` publishes nothing, because the first version heading is then one that is already tagged. A version that is not newer than the latest tag fails the workflow without splitting. A tag pushed by hand (`git tag v1.2.0 && git push origin v1.2.0`) still works.
 
 Versions follow semver strictly and are shared by all packages. A change to a public contract of any package is a major version for all of them, with an `UPGRADE.md` describing the migration. A new package or a new feature is a minor. Packages require each other with the caret of the current minor, for example `"witify/support": "^1.2"`.
 
