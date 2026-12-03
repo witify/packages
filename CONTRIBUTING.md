@@ -76,10 +76,13 @@ gh secret set SPLIT_KEY_<NAME> --repo witify/packages < <name>
 
 To release:
 
-1. In `CHANGELOG.md`, rename the `Unreleased` section to the new version and date, for example `## [1.2.0] - 2026-09-30`, and add an empty `## [Unreleased]` above it. Do it in the pull request of the change or in a small one of its own.
-2. Merge to `main`. The split workflow reads the first version heading of `CHANGELOG.md` and, when its tag does not exist yet, creates `v1.2.0` on the merge commit and pushes the same tag to every split repository. Packagist picks it up through the GitHub hook.
+1. Every pull request adds its entries under `## [Unreleased]` in `CHANGELOG.md`, in the Keep a Changelog sections (`Added`, `Changed`, `Deprecated`, `Removed`, `Fixed`, `Security`).
+2. On every merge to `main`, the Release PR workflow (`.github/workflows/release-pr.yml`, script `.github/scripts/release-pr.sh`) opens or refreshes the pull request **release: x.y.z** from `release/next`. Its only change renames `Unreleased` to the next version and today's date, and its description holds the release notes. It closes that pull request when `Unreleased` is empty.
+3. Merge the release pull request when you want to publish. The split workflow reads the first version heading of `CHANGELOG.md` and, when its tag does not exist yet, creates `v1.2.0` on the merge commit and pushes the same tag to every split repository. Packagist picks it up through the GitHub hook.
 
-A merge that only adds to `Unreleased` publishes nothing, because the first version heading is then one that is already tagged. A version that is not newer than the latest tag fails the workflow without splitting. A tag pushed by hand (`git tag v1.2.0 && git push origin v1.2.0`) still works.
+The next version follows the latest tag: a major when `UPGRADE.md` changed since that tag, a minor when `Unreleased` has an `Added`, `Changed`, `Deprecated` or `Removed` section, a patch otherwise. For another version, edit the heading in the release pull request just before merging: the next merge to `main` would compute it again. The release pull request is opened with `GITHUB_TOKEN`, so the tests do not run on it; it only changes `CHANGELOG.md`.
+
+A merge that only adds to `Unreleased` publishes nothing, because the first version heading is then one that is already tagged. A version that is not newer than the latest tag fails the split workflow without splitting. Renaming `Unreleased` by hand in a pull request, or pushing a tag by hand (`git tag v1.2.0 && git push origin v1.2.0`), still works.
 
 Versions follow semver strictly and are shared by all packages. A change to a public contract of any package is a major version for all of them, with an `UPGRADE.md` describing the migration. A new package or a new feature is a minor. Packages require each other with the caret of the current minor, for example `"witify/support": "^1.2"`.
 

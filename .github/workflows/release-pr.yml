@@ -1,0 +1,29 @@
+name: Release PR
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: release-pr
+  cancel-in-progress: true
+
+jobs:
+  release-pr:
+    name: Open or refresh the release pull request
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: write
+      pull-requests: write
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Sync release/next with the Unreleased section of CHANGELOG.md
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/release-pr.sh
