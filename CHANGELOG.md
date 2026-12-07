@@ -4,6 +4,8 @@ All notable changes to the packages are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-12-07
+
 ### Changed
 
 - `witify/notifications`: the default of `notifications.routes.admin_middleware` is `['web', 'auth', 'can:viewNotificationPreviews']`. `Witify\Notifications\Policies\NotificationPreviewGate` names the ability (`ABILITY`) and its middleware (`MIDDLEWARE`). See Security for the upgrade.
