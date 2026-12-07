@@ -7,6 +7,7 @@ use Illuminate\Support\ServiceProvider;
 use Witify\Notifications\Commands\HeraldNotificationScheduleCommand;
 use Witify\Notifications\Models\Notification;
 use Witify\Notifications\Policies\NotificationPolicy;
+use Witify\Notifications\Policies\NotificationPreviewGate;
 
 class NotificationsServiceProvider extends ServiceProvider
 {
@@ -21,6 +22,7 @@ class NotificationsServiceProvider extends ServiceProvider
         $this->loadMigrationsFrom(__DIR__ . '/../database/migrations');
 
         Gate::policy(Notification::class, NotificationPolicy::class);
+        NotificationPreviewGate::defineDefault();
 
         if (config('notifications.routes.enabled', true)) {
             $this->loadRoutesFrom(__DIR__ . '/../routes/api.php');

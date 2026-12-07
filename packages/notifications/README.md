@@ -85,15 +85,29 @@ Herald::resolveTimezoneUsing(fn (): ?string => settings()->timezone);
 
 ### 3. Routes and middleware
 
-The API routes are registered under `api/` with the middleware of the `notifications.routes` config. **Restrict the editor to your administrators** before deploying:
+The API routes are registered under `api/` with the middleware of the `notifications.routes` config.
+
+The previews and the texts editor (the admin routes below) are **denied to everybody by default**: the previews can show real data and the editor rewrites the emails of the application. Grant access in one of two ways.
+
+With the `viewNotificationPreviews` gate, in a service provider of the application:
+
+```php
+use Illuminate\Support\Facades\Gate;
+
+Gate::define('viewNotificationPreviews', fn (User $user): bool => $user->isAdmin());
+```
+
+Or with your own middleware in place of the gate check, in the published config:
 
 ```php
 'routes' => [
     'prefix' => 'api',
     'middleware' => ['web', 'auth'],
-    'admin_middleware' => ['web', 'auth', 'role:admin'],
+    'admin_middleware' => ['web', 'auth', 'role:admin'], // default: ['web', 'auth', 'can:viewNotificationPreviews']
 ],
 ```
+
+A list that only authenticates (`web`, `api`, `auth`, `auth:<guard>`, `auth.session`, `verified`) grants nobody: the package adds `can:viewNotificationPreviews` to it. The constants `NotificationPreviewGate::ABILITY` and `NotificationPreviewGate::MIDDLEWARE` (`Witify\Notifications\Policies`) name the ability and its middleware.
 
 | Route | Name | Group |
 |---|---|---|
@@ -232,7 +246,8 @@ php artisan vendor:publish --tag="notifications-translations"
 | `timezone` | `env('HERALD_TIMEZONE', 'UTC')` | fallback timezone, after `Herald::resolveTimezoneUsing()` |
 | `locales` | `null`, then `app.locales` | locales the texts are written in |
 | `developer.*` | `DEVELOPER_*` env | recipient of `DeveloperNotifiable` |
-| `routes.enabled`, `routes.prefix`, `routes.middleware`, `routes.admin_middleware` | see above | the API routes |
+| `routes.enabled`, `routes.prefix`, `routes.middleware` | see above | the API routes |
+| `routes.admin_middleware` | `['web', 'auth', 'can:viewNotificationPreviews']` | the admin routes, denied until the application grants access (see above) |
 
 ## Migrating an application from the modules
 
@@ -241,7 +256,7 @@ php artisan vendor:publish --tag="notifications-translations"
 3. The user model implements `HeraldUser`.
 4. Replace the imports: `Modules\NotificationPreview\Herald\*` and `Modules\Notification\*` become `Witify\Notifications\*` (`Actions\User\GetUserNotificationsAction` becomes `Actions\GetUserNotificationsAction`).
 5. Wire the Vue side as described above; the admin router imports `NotificationPreviewIndex` from `@witify/notifications` and the layout imports `useAppNotificationsStore` and `notificationModule`.
-6. `role:admin` or the equivalent middleware goes into `notifications.routes.admin_middleware`.
+6. Grant access to the previews and the editor: define the `viewNotificationPreviews` gate, or put `role:admin` or the equivalent middleware into `notifications.routes.admin_middleware`.
 
 ## Changelog and upgrades
 
