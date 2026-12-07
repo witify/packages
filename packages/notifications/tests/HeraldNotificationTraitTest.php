@@ -265,11 +265,12 @@ class HeraldNotificationTraitTest extends TestCase
 
     public function test_options_array_includes_default_previews_when_no_preview_models_exist(): void
     {
-        User::factory()->create([
+        $viewer = User::factory()->create([
             'first_name' => 'Ada',
             'last_name' => 'Lovelace',
             'locale' => 'en',
         ]);
+        $this->actingAs($viewer);
 
         $data = $this->builderHeraldNotificationDetails();
 
@@ -281,6 +282,59 @@ class HeraldNotificationTraitTest extends TestCase
         $this->assertStringContainsString('Good day Ada,', $preview['mail']->html);
         $this->assertStringContainsString('Hello Ada for INV-1', $preview['mail']->html);
         $this->assertSame('Database INV-1 for Ada', $preview['database']->text);
+    }
+
+    public function test_previews_never_address_another_user_of_the_application(): void
+    {
+        User::factory()->create([
+            'first_name' => 'Grace',
+            'last_name' => 'Hopper',
+            'email' => 'grace@example.com',
+            'locale' => 'en',
+        ]);
+        $viewer = User::factory()->create([
+            'first_name' => 'Ada',
+            'last_name' => 'Lovelace',
+            'locale' => 'en',
+        ]);
+        $this->actingAs($viewer);
+
+        $preview = $this->builderHeraldNotificationDetails()['previews']['en'][0];
+
+        $this->assertStringContainsString('Good day Ada,', $preview['mail']->html);
+        $this->assertStringNotContainsString('Grace', $preview['mail']->html);
+        $this->assertStringNotContainsString('grace@example.com', $preview['mail']->html);
+        $this->assertSame('Database INV-1 for Ada', $preview['database']->text);
+    }
+
+    public function test_previews_without_a_viewer_address_a_fictitious_recipient(): void
+    {
+        User::factory()->create([
+            'first_name' => 'Grace',
+            'last_name' => 'Hopper',
+            'locale' => 'en',
+        ]);
+
+        $preview = $this->builderHeraldNotificationDetails()['previews']['en'][0];
+
+        $this->assertStringContainsString('Good day John,', $preview['mail']->html);
+        $this->assertStringNotContainsString('Grace', $preview['mail']->html);
+        $this->assertSame('Database INV-1 for John', $preview['database']->text);
+    }
+
+    public function test_previews_do_not_change_the_locale_of_the_viewer(): void
+    {
+        $viewer = User::factory()->create([
+            'first_name' => 'Ada',
+            'last_name' => 'Lovelace',
+            'locale' => 'fr',
+        ]);
+        $this->actingAs($viewer);
+
+        $this->builderHeraldNotificationDetails();
+
+        $this->assertSame('fr', $viewer->locale);
+        $this->assertFalse($viewer->isDirty('locale'));
     }
 
     public function test_database_notification_messages_can_be_saved_without_subjects(): void

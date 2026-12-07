@@ -229,6 +229,7 @@ class OrderShippedNotification extends Notification implements HeraldNotificatio
 
 - `variables()` feeds the `:placeholders` of the texts; `first_name`, `full_name`, `email`, `company_name` and `me` (the sender) are always available.
 - `toggleable(true)` lets each user enable or disable the channels; `customizable(true)` lets the administrators rewrite the texts per locale and channel from the settings page.
+- `previews()` lists the examples shown in the settings page. Build their models with a factory `make()`, never from the database, so a preview never shows real data. The recipient of a preview is the administrator who views it; without a logged-in viewer it is a fictitious John Doe. Without `previews()`, a default example is shown.
 - `throttle()` and `uniqueKey()` limit a notification to one per day and per key; `attachments()` adds files to the mail; `schedule()->at('08:00')->items(...)` sends it daily at a time in the recipient's timezone.
 
 Send it as any Laravel notification: `$user->notify(new OrderShippedNotification($order))`, or through `HeraldNotificationDispatch` from a controller when the user picks the recipients and previews the texts first.

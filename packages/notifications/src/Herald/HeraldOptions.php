@@ -3,6 +3,7 @@
 namespace Witify\Notifications\Herald;
 
 use Closure;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
@@ -382,14 +383,19 @@ class HeraldOptions
             ->first();
     }
 
+    /**
+     * The viewer is the only real account a preview may show: a preview must
+     * never expose the data of another user of the application.
+     */
     private function previewNotifiable(string $locale): HeraldNotifiable
     {
-        $user = Herald::userModel()::query()->first();
+        $viewer = Auth::user();
 
-        if ($user instanceof IsHeraldNotifiable) {
-            $user->setAttribute('locale', $locale);
+        if ($viewer instanceof Model && $viewer instanceof IsHeraldNotifiable) {
+            $previewUser = clone $viewer;
+            $previewUser->setAttribute('locale', $locale);
 
-            return $user->heraldNotifiable();
+            return $previewUser->heraldNotifiable();
         }
 
         return new HeraldNotifiable(
