@@ -2,13 +2,22 @@
 
 namespace Witify\Notifications\Tests;
 
+use Illuminate\Support\Facades\Gate;
 use Witify\Notifications\Actions\GetUserNotificationsAction;
+use Witify\Notifications\Policies\NotificationPreviewGate;
 use Witify\Notifications\Tests\Fixtures\BuilderHeraldNotification;
 use Witify\Notifications\Tests\Fixtures\ResetPasswordNotification;
 use Witify\Notifications\Tests\Fixtures\User;
 
 final class HeraldNotificationControllerTest extends TestCase
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        Gate::define(NotificationPreviewGate::ABILITY, fn (User $user): bool => true);
+    }
+
     public function test_index_returns_shared_herald_notification_summary(): void
     {
         $user = User::factory()->create();

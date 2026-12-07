@@ -4,6 +4,16 @@ All notable changes to the packages are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Changed
+
+- `witify/notifications`: the default of `notifications.routes.admin_middleware` is `['web', 'auth', 'can:viewNotificationPreviews']`. `Witify\Notifications\Policies\NotificationPreviewGate` names the ability (`ABILITY`) and its middleware (`MIDDLEWARE`). See Security for the upgrade.
+
+### Security
+
+- `witify/notifications`: the notification previews and the texts editor (`GET api/herald-notifications`, `POST api/herald-notifications/{notification_class}`, `PATCH api/notification-messages/batch`, `DELETE api/notification-messages`) are denied by default. Before, any logged-in account could read the previews and rewrite the emails when the application kept the default `admin_middleware`. The package defines the `viewNotificationPreviews` gate as `false` until the application defines it. A list that only authenticates (`web`, `api`, `auth`, `auth:<guard>`, `auth.session`, `verified`), such as the former default `['web', 'auth']` in a published config, gets the `can:viewNotificationPreviews` check added.
+
+  Upgrade: an application that already restricts `admin_middleware` with its own middleware (for example `['web', 'auth', 'role:admin']`) changes nothing. Any other application must grant access, or its administrators get a 403 on these routes: define the gate in a service provider, `Gate::define('viewNotificationPreviews', fn (User $user): bool => $user->isAdmin());`, or put its role middleware in `notifications.routes.admin_middleware`.
+
 ## [1.8.0] - 2026-12-03
 
 ### Added

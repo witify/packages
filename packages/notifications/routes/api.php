@@ -4,6 +4,7 @@ use Illuminate\Support\Facades\Route;
 use Witify\Notifications\Controllers\HeraldNotificationController;
 use Witify\Notifications\Controllers\NotificationController;
 use Witify\Notifications\Controllers\NotificationMessageController;
+use Witify\Notifications\Policies\NotificationPreviewGate;
 
 $prefix = (string) config('notifications.routes.prefix', 'api');
 
@@ -12,7 +13,7 @@ Route::middleware((array) config('notifications.routes.middleware'))->prefix($pr
     Route::patch('notifications/{notification}', [NotificationController::class, 'update'])->name('notifications.update');
 });
 
-Route::middleware((array) config('notifications.routes.admin_middleware'))->prefix($prefix)->as('api.')->group(function (): void {
+Route::middleware(NotificationPreviewGate::adminMiddleware())->prefix($prefix)->as('api.')->group(function (): void {
     Route::get('herald-notifications', [HeraldNotificationController::class, 'index'])->name('herald_notifications.index');
     Route::post('herald-notifications/{notification_class}', [HeraldNotificationController::class, 'show'])->name('herald_notifications.show');
 

@@ -33,14 +33,23 @@ return [
 
     /*
      * The API routes of the inbox (`middleware`) and of the notification
-     * previews and messages editor (`admin_middleware`). Add the middleware
-     * that restricts the editor to your administrators.
+     * previews and messages editor (`admin_middleware`).
+     *
+     * Nobody can use the previews and the editor until the application grants
+     * access, either with the `viewNotificationPreviews` gate:
+     *
+     *     Gate::define('viewNotificationPreviews', fn (User $user): bool => $user->isAdmin());
+     *
+     * or by replacing `can:viewNotificationPreviews` with its own middleware,
+     * e.g. ['web', 'auth', 'role:admin']. A list that only authenticates
+     * (web, api, auth, auth:<guard>, auth.session, verified) always gets the
+     * gate check added.
      */
     'routes' => [
         'enabled' => true,
         'prefix' => 'api',
         'middleware' => ['web', 'auth'],
-        'admin_middleware' => ['web', 'auth'],
+        'admin_middleware' => ['web', 'auth', 'can:viewNotificationPreviews'],
     ],
 
 ];

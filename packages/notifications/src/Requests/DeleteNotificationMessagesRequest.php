@@ -12,7 +12,9 @@ use Witify\Notifications\Herald\HeraldNotification;
 class DeleteNotificationMessagesRequest extends FormRequest
 {
     /**
-     * The admin routes carry the middleware of notifications.routes.admin_middleware.
+     * Access to the editor is decided by the middleware of the admin routes
+     * (NotificationPreviewGate::adminMiddleware()): the viewNotificationPreviews
+     * gate, or the middleware the application configured in its place.
      */
     public function authorize(): bool
     {
