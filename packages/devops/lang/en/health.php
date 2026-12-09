@@ -2,8 +2,8 @@
 
 return [
     'failed_jobs' => [
-        'label' => 'No failed background jobs',
-        'message' => '{0} No failed background jobs|{1} 1 failed background job|[2,*] :count failed background jobs',
+        'label' => 'No failed background jobs in the last :hours h',
+        'message' => '{0} No failed background jobs in the last :hours h|{1} 1 failed background job in the last :hours h|[2,*] :count failed background jobs in the last :hours h',
     ],
     'mail' => [
         'label' => 'Emails are sent',

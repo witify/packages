@@ -95,6 +95,8 @@ class HealthServiceProvider extends ServiceProvider
 
 Keep only the checks that apply. An application without a queue worker has no `QueueCheck`, an application without Redis has no `RedisCheck`. The portal displays whatever the application reports.
 
+`FailedJobsCheck` fails while a job failed in the last 24 hours, then recovers by itself. An older row of `failed_jobs` does not keep it red. Change the window with `FailedJobsCheck::new()->failedInTheLastHours(48)`. The check ignores the failed probes of `QueueCheck`, which `QueueCheck` already reports. Schedule `queue:prune-failed` so the table does not grow, for example `$schedule->command('queue:prune-failed', ['--hours' => 24 * 30])->daily()`.
+
 `MailCheck` verifies that the application sends its emails. In production it fails when the default mailer is `log` or `array`, which record the emails instead of sending them. With an SMTP mailer it also connects, starts TLS and logs in, then disconnects, without sending an email. See [Mail check](#mail-check).
 
 On Laravel Cloud, leave out `UsedDiskSpaceCheck`: the disk is the container's, rebuilt on every deploy and filled mostly by the deployed image, so its percentage warns about nothing you can act on. Laravel 11 and later detect Cloud with `laravel_cloud()`, for example `laravel_cloud() ? null : UsedDiskSpaceCheck::new()` in a list you filter.
@@ -162,10 +164,10 @@ Then add the application in the portal with the same token.
     "checks": [
         {
             "name": "FailedJobs",
-            "label_client": { "fr": "Aucune tâche de fond en échec", "en": "No failed background jobs" },
+            "label_client": { "fr": "Aucune tâche de fond en échec dans les dernières 24 h", "en": "No failed background jobs in the last 24 h" },
             "status": "failed",
-            "message": { "fr": "2 tâches de fond en échec", "en": "2 failed background jobs" },
-            "meta": { "failed_jobs_count": 2 }
+            "message": { "fr": "2 tâches de fond en échec dans les dernières 24 h", "en": "2 failed background jobs in the last 24 h" },
+            "meta": { "failed_jobs_count": 2, "window_hours": 24 }
         },
         {
             "name": "Database",

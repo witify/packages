@@ -122,13 +122,13 @@ class PortalHealthControllerTest extends TestCase
                     [
                         'name' => 'FailedJobs',
                         'label_client' => [
-                            'fr' => 'Aucune tâche de fond en échec',
-                            'en' => 'No failed background jobs',
+                            'fr' => 'Aucune tâche de fond en échec dans les dernières 24 h',
+                            'en' => 'No failed background jobs in the last 24 h',
                         ],
                         'status' => 'ok',
                         'message' => [
-                            'fr' => 'Aucune tâche de fond en échec',
-                            'en' => 'No failed background jobs',
+                            'fr' => 'Aucune tâche de fond en échec dans les dernières 24 h',
+                            'en' => 'No failed background jobs in the last 24 h',
                         ],
                         'meta' => [],
                     ],
@@ -512,10 +512,11 @@ class PortalHealthControllerTest extends TestCase
             ->assertOk()
             ->assertJsonPath('checks.0.name', 'FailedJobs')
             ->assertJsonPath('checks.0.status', 'failed')
-            ->assertJsonPath('checks.0.label_client.en', 'No failed background jobs')
-            ->assertJsonPath('checks.0.message.fr', '1 tâche de fond en échec')
-            ->assertJsonPath('checks.0.message.en', '1 failed background job')
-            ->assertJsonPath('checks.0.meta.failed_jobs_count', 1);
+            ->assertJsonPath('checks.0.label_client.en', 'No failed background jobs in the last 24 h')
+            ->assertJsonPath('checks.0.message.fr', '1 tâche de fond en échec dans les dernières 24 h')
+            ->assertJsonPath('checks.0.message.en', '1 failed background job in the last 24 h')
+            ->assertJsonPath('checks.0.meta.failed_jobs_count', 1)
+            ->assertJsonPath('checks.0.meta.window_hours', 24);
 
         FailedJob::query()->create([
             'uuid' => '639e9e23-3b8c-44ee-ac95-9af50bc93814',
@@ -533,8 +534,8 @@ class PortalHealthControllerTest extends TestCase
         $this->withToken('expected-health-token')
             ->getJson('/api/devops/health')
             ->assertOk()
-            ->assertJsonPath('checks.0.message.fr', '2 tâches de fond en échec')
-            ->assertJsonPath('checks.0.message.en', '2 failed background jobs')
+            ->assertJsonPath('checks.0.message.fr', '2 tâches de fond en échec dans les dernières 24 h')
+            ->assertJsonPath('checks.0.message.en', '2 failed background jobs in the last 24 h')
             ->assertJsonPath('checks.0.meta.failed_jobs_count', 2);
     }
 }

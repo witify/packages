@@ -2,8 +2,8 @@
 
 return [
     'failed_jobs' => [
-        'label' => 'Aucune tâche de fond en échec',
-        'message' => '{0} Aucune tâche de fond en échec|{1} 1 tâche de fond en échec|[2,*] :count tâches de fond en échec',
+        'label' => 'Aucune tâche de fond en échec dans les dernières :hours h',
+        'message' => '{0} Aucune tâche de fond en échec dans les dernières :hours h|{1} 1 tâche de fond en échec dans les dernières :hours h|[2,*] :count tâches de fond en échec dans les dernières :hours h',
     ],
     'mail' => [
         'label' => 'Les courriels sont envoyés',
