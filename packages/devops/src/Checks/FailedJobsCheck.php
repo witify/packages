@@ -2,6 +2,7 @@
 
 namespace Witify\Devops\Checks;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Spatie\Health\Checks\Result;
 use Spatie\Health\Jobs\HealthQueueJob;
@@ -25,6 +26,8 @@ class FailedJobsCheck extends ClientFacingCheck
     public const META_WINDOW_HOURS = 'window_hours';
 
     public const DEFAULT_WINDOW_HOURS = 24;
+
+    private const PAYLOAD_JOB_NAME = 'displayName';
 
     protected int $windowHours = self::DEFAULT_WINDOW_HOURS;
 
@@ -53,11 +56,10 @@ class FailedJobsCheck extends ClientFacingCheck
 
     public function run(): Result
     {
-        $failedJobCount = FailedJob::query()
-            ->where('failed_at', '>=', Carbon::now()->subHours($this->windowHours))
-            // The probe of QueueCheck fails when no worker runs, which QueueCheck already reports.
-            ->where('payload', 'not like', '%' . class_basename(HealthQueueJob::class) . '%')
-            ->count();
+        $recentFailures = FailedJob::query()
+            ->where('failed_at', '>=', Carbon::now()->subHours($this->windowHours));
+
+        $failedJobCount = max(0, (clone $recentFailures)->count() - $this->failedProbeCount($recentFailures));
 
         if ($failedJobCount === 0) {
             return Result::make()->ok();
@@ -69,6 +71,33 @@ class FailedJobsCheck extends ClientFacingCheck
                 self::META_FAILED_JOBS_COUNT => $failedJobCount,
                 self::META_WINDOW_HOURS => $this->windowHours,
             ]);
+    }
+
+    /**
+     * The probe of QueueCheck fails when no worker runs, which QueueCheck already
+     * reports. SQL only narrows the rows: the name of the job decides, so an
+     * application job that mentions the probe in its data is still counted.
+     *
+     * @param  Builder<FailedJob>  $recentFailures
+     */
+    private function failedProbeCount(Builder $recentFailures): int
+    {
+        $candidates = $recentFailures
+            ->where('payload', 'like', '%' . class_basename(HealthQueueJob::class) . '%')
+            ->select(['payload'])
+            ->cursor();
+
+        $failedProbeCount = 0;
+
+        foreach ($candidates as $failedJob) {
+            $payload = json_decode($failedJob->payload, true);
+
+            if (is_array($payload) && ($payload[self::PAYLOAD_JOB_NAME] ?? null) === HealthQueueJob::class) {
+                $failedProbeCount++;
+            }
+        }
+
+        return $failedProbeCount;
     }
 
     private function message(int $failedJobCount, int $windowHours): LocalizedTextData

@@ -16,6 +16,8 @@ class FailedJobsCheckTest extends TestCase
 
     private const HEALTH_PROBE_PAYLOAD = '{"displayName":"Spatie\\\\Health\\\\Jobs\\\\HealthQueueJob"}';
 
+    private const APPLICATION_JOB_NAMING_THE_PROBE_PAYLOAD = '{"displayName":"App\\\\Jobs\\\\SyncInvoiceJob","data":{"note":"Retry after Spatie\\\\Health\\\\Jobs\\\\HealthQueueJob"}}';
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -92,6 +94,17 @@ class FailedJobsCheckTest extends TestCase
         $this->assertTrue(FailedJobsCheck::new()->run()->status->equals(Status::ok()));
 
         $this->failJob('2026-08-06 13:40:00');
+
+        $result = FailedJobsCheck::new()->run();
+
+        $this->assertTrue($result->status->equals(Status::failed()));
+        $this->assertSame(1, $result->meta[FailedJobsCheck::META_FAILED_JOBS_COUNT]);
+    }
+
+    public function test_an_application_job_that_names_the_probe_in_its_data_is_counted(): void
+    {
+        $this->failJob('2026-08-06 13:30:00', self::APPLICATION_JOB_NAMING_THE_PROBE_PAYLOAD);
+        $this->failJob('2026-08-06 13:35:00', self::HEALTH_PROBE_PAYLOAD);
 
         $result = FailedJobsCheck::new()->run();
 
