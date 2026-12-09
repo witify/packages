@@ -4,6 +4,8 @@ All notable changes to the packages are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.10.0] - 2026-12-09
+
 ### Changed
 
 - `witify/devops`: `FailedJobsCheck` counts only the jobs that failed in the last 24 hours, so it recovers by itself and one old row of `failed_jobs` no longer keeps it red. `failedInTheLastHours()` changes the window. The check ignores the failed probes of `QueueCheck` (`HealthQueueJob`), which `QueueCheck` already reports. The label and the message name the window, and the `meta` of a failed result has `window_hours`.
