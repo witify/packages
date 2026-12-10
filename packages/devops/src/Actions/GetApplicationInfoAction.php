@@ -33,6 +33,8 @@ class GetApplicationInfoAction
 
     public function handle(): ApplicationInfoData
     {
+        $appVersion = config('app.version');
+
         return new ApplicationInfoData(
             (string) config('app.name'),
             (string) config('app.env'),
@@ -46,6 +48,7 @@ class GetApplicationInfoAction
             $this->getGitHubRepositoryAction->handle(),
             $this->getSentryProjectIdsAction->handle(),
             $this->getHostingAction->handle(),
+            is_string($appVersion) && trim($appVersion) !== '' ? trim($appVersion) : null,
         );
     }
 }

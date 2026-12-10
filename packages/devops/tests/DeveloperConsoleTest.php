@@ -72,13 +72,37 @@ class DeveloperConsoleTest extends TestCase
         $this->get('/devops')
             ->assertOk()
             ->assertSee('Client Example')
-            ->assertSee('<th>Version</th><td>v2.4.0</td>', false)
+            ->assertSee('<dt>Latest release</dt><dd class="mono">v2.4.0</dd>', false)
+            ->assertSee('<dt>Version served</dt><dd class="mono">—</dd>', false)
             ->assertSee(PHP_VERSION)
             ->assertSee(app()->version())
             ->assertSee('href="https://github.com/witify/sprintify"', false)
-            ->assertSee('<th>Sentry project</th>', false)
+            ->assertSee('<dt>Sentry project</dt>', false)
             ->assertSee('123456')
-            ->assertDontSee('<th>Hosting</th>', false);
+            ->assertSee('<dt>Debug mode</dt><dd>Off</dd>', false)
+            ->assertSee('<dt>Configuration cached</dt><dd>No</dd>', false)
+            ->assertSee('Outside Laravel Cloud')
+            ->assertSee('<dt>Commit</dt><dd class="mono">—</dd>', false)
+            ->assertDontSee('<dt>Cloud environment</dt>', false);
+    }
+
+    public function test_the_application_name_leads_back_to_the_application(): void
+    {
+        config()->set('app.name', 'Acme');
+
+        $this->get('/devops')
+            ->assertOk()
+            ->assertSee('href="' . url('/') . '" data-home>Acme</a>', false);
+    }
+
+    public function test_it_shows_the_version_the_application_serves(): void
+    {
+        config()->set('app.version', 'v2.3.1');
+
+        $this->get('/devops')
+            ->assertOk()
+            ->assertSee('<dt>Version served</dt><dd class="mono">v2.3.1</dd>', false)
+            ->assertSee('<dt>Latest release</dt><dd class="mono">—</dd>', false);
     }
 
     public function test_it_shows_every_sentry_project_and_the_laravel_cloud_hosting(): void
@@ -93,11 +117,11 @@ class DeveloperConsoleTest extends TestCase
         $this->get('/devops')
             ->assertOk()
             ->assertSee('href="https://github.com/witify/navark"', false)
-            ->assertSee('<th>Sentry projects</th>', false)
+            ->assertSee('<dt>Sentry projects</dt>', false)
             ->assertSee('123456, 654321')
-            ->assertSee('<th>Hosting</th>', false)
-            ->assertSee('Laravel Cloud')
-            ->assertSee('env-9f3c2b1a');
+            ->assertSee('<dd>Laravel Cloud</dd>', false)
+            ->assertDontSee('Outside Laravel Cloud')
+            ->assertSee('<dt>Cloud environment</dt><dd class="mono">env-9f3c2b1a</dd>', false);
     }
 
     public function test_it_shows_an_unknown_sentry_project_without_a_dsn(): void
@@ -106,8 +130,8 @@ class DeveloperConsoleTest extends TestCase
 
         $this->get('/devops')
             ->assertOk()
-            ->assertSee('<th>Sentry project</th>', false)
-            ->assertSee('unknown');
+            ->assertSee('<dt>Sentry project</dt>', false)
+            ->assertDontSee('123456');
     }
 
     public function test_it_hides_the_version_until_the_portal_sends_one(): void
@@ -116,7 +140,7 @@ class DeveloperConsoleTest extends TestCase
 
         $this->get('/devops')
             ->assertOk()
-            ->assertDontSee('<th>Version</th>', false)
+            ->assertSee('<dt>Latest release</dt><dd class="mono">—</dd>', false)
             ->assertDontSee('9.9.9');
     }
 
@@ -124,7 +148,10 @@ class DeveloperConsoleTest extends TestCase
     {
         $this->get('/devops')
             ->assertOk()
-            ->assertSee('No results yet');
+            ->assertSee('data-health="empty"', false)
+            ->assertSee('No health check has run yet')
+            ->assertSee('php artisan health:check')
+            ->assertSee('Refresh');
     }
 
     public function test_it_summarizes_the_latest_health_results(): void
@@ -176,7 +203,8 @@ class DeveloperConsoleTest extends TestCase
 
         $this->get('/devops')
             ->assertOk()
-            ->assertSee('Backend sent')
+            ->assertSee('data-sentry-outcome="sent"', false)
+            ->assertSee('Test exception sent to Sentry')
             ->assertSee('Event ID: 0a3e56e2be084ab5889c445f62b05172');
     }
 }

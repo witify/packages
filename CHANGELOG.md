@@ -4,6 +4,18 @@ All notable changes to the packages are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+
+- `witify/devops`: the developer console lists the integrations of the deployment (Sentry server and browser, mail, Witify portal, backups, object storage, queue worker, realtime, AI provider) with whether each is configured. It reads the configuration at run time and shows a boolean, never a value. `Witify\Devops\Integrations::register()` adds an integration or replaces a detected one, `Integrations::forget()` hides one, and `GetIntegrationsAction` returns the list. `devops.storage_disks` names the disks the « Object storage » line reads.
+- `witify/devops`: the developer console lists every check of the latest health run, the ones that need attention first, each with the value it read and, when it does not pass, the stored message and a hint that says what to do. It warns when the results are more than five minutes old. `GetHealthChecksAction` returns the list.
+- `witify/devops`: the Sentry test of the console tells what became of the test exception: `sent`, `dropped` by the configuration of the SDK, `not_delivered` (it left and Sentry did not accept it) or `not_configured`. With `sentry/sentry` 4 it reads the answer of the transport, so a refused event is no longer reported as sent. `SendSentryTestEventAction` returns the outcome, and the controller flashes it as `devops.sentry_test_outcome` beside the event id.
+- `witify/devops`: the application card of the console shows the version the application serves (`config('app.version')`, `ApplicationInfoData::$appVersion`) beside the latest release the portal sent, the hosting on every deployment (« Laravel Cloud » or « Outside Laravel Cloud »), the commit and, on Laravel Cloud, the environment. A value the server does not know shows a dash. The console has a « Refresh » button, tells how to run the checks while none has run, and its application name leads back to the application.
+
+### Changed
+
+- `witify/devops`: the developer console has a new look, in the style of Navark, and follows the light or dark theme of the browser. A published `console.blade.php` keeps working and keeps its old look: publish the view again to get the new sections. Such a view shows nothing after a test exception that was not sent, where it used to say « sent ».
+- `witify/devops`: the button of the Sentry test reads « Send a test exception » and its confirmation « Test exception sent to Sentry ».
+
 ## [1.10.0] - 2026-12-09
 
 ### Changed
