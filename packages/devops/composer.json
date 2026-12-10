@@ -24,9 +24,12 @@
     },
     "require-dev": {
         "orchestra/testbench": "^6.23|^7.6|^8.0|^9.0|^10.0|^11.0",
-        "phpunit/phpunit": "^9.5|^10.5|^11.0|^12.0"
+        "phpunit/phpunit": "^9.5|^10.5|^11.0|^12.0",
+        "sentry/sentry": "^4.0"
     },
     "suggest": {
+        "opcodesio/log-viewer": "Adds the log viewer to the tools of the developer console.",
+        "sentry/sentry-laravel": "Enables the Sentry test of the developer console; with sentry/sentry 4, it tells an accepted event from a refused one.",
         "spatie/laravel-backup": "Reports the backup destination in the health payload."
     },
     "autoload": {

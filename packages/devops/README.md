@@ -310,7 +310,57 @@ The package serves a developer console at `/devops` and the results page of lara
 | Laravel Telescope | `laravel/telescope` is installed | `config('telescope.path')` |
 | Logs | `opcodesio/log-viewer` or `arcanedev/log-viewer` is installed | the route path of the installed package |
 
-Below the tools, the page shows a summary of the latest health run, the application information (environment, [release version](#release-version), PHP and Laravel versions, debug and maintenance modes, cached configuration and routes, GitHub repository, Sentry projects, and the Laravel Cloud environment when the application runs there) and, when `sentry/sentry-laravel` is installed, a button that sends a test exception.
+Below the tools, the page shows the latest health run, the integrations of the deployment, the application information (environment, the version served, which is `config('app.version')` when the application has one, the latest [release version](#release-version), PHP and Laravel versions, debug and maintenance modes, cached configuration and routes, GitHub repository, hosting, commit, Sentry projects, and the Laravel Cloud environment when the application runs there) and, when `sentry/sentry-laravel` is installed, the Sentry test. A value the server does not know shows a dash.
+
+The page follows the light or dark theme of the browser.
+
+### Health checks
+
+The console lists every check of the latest run, the ones that need attention first: its status, the value it read (`42%`), and, for a check that does not pass, the message laravel-health stored and a hint that says what to do. The hints cover the checks of laravel-health and of this package (`Database`, `Cache`, `DebugMode`, `Environment`, `Schedule`, `Queue`, `Horizon`, `Redis`, `UsedDiskSpace`, `Backups`, `FailedJobs`, `Cpu`, `Mail`); another check shows its message alone. A note says so when the results are more than five minutes old, which means the scheduler stopped running `health:check`. While no check has run, the card says how to run them and offers to refresh the page.
+
+### Integrations
+
+The console lists the outside services the deployment is configured for. Each line is a boolean read from the configuration at run time: never a key, a DSN or an address.
+
+| Key | Configured when |
+|---|---|
+| `sentry_backend` | `devops.sentry_dsn` or `sentry.dsn` is filled |
+| `sentry_frontend` | `devops.sentry_additional_dsns` holds a DSN |
+| `mail` | the default mailer is neither `log` nor `array` |
+| `portal_token` | `devops.token` is filled |
+| `backups` | the disk `devops.backup_disk` is declared; an S3 disk also needs its region and bucket, and its key and secret together or neither (an IAM role, a `credentials` provider) |
+| `object_storage` | a disk of `devops.storage_disks` is an S3 disk; by default the default disk and the disks named by `filesystems.private` and `filesystems.brand` |
+| `queue_worker` | the default queue connection is not `sync` |
+| `realtime` | the driver of the default broadcasting connection, whatever its name, is Reverb, Pusher or Ably, with its credentials |
+| `ai_provider` | the default provider of `config/ai.php` has a key; the line is hidden when the application has no `ai` configuration |
+
+An application adds its own integrations, replaces a detected one or hides one from a service provider:
+
+```php
+use Witify\Devops\Actions\GetIntegrationsAction;
+use Witify\Devops\Integrations;
+
+public function boot(): void
+{
+    Integrations::register('stripe', 'Stripe', fn (): bool => filled(config('services.stripe.secret')), 'STRIPE_SECRET');
+    Integrations::forget(GetIntegrationsAction::REALTIME);
+}
+```
+
+The last argument is a short hint shown beside the label, usually the name of the variable to set. `Witify\Devops\Actions\GetIntegrationsAction::handle()` returns the same list as `IntegrationData` objects, for an application that shows it on a page of its own.
+
+### Sentry test
+
+The button sends a test exception and the console tells what became of it:
+
+| Outcome | Meaning |
+|---|---|
+| `sent` | Sentry accepted the event; its id is shown |
+| `dropped` | the configuration of the SDK dropped the event before it left: a sample rate, an ignored exception, a `before_send` |
+| `not_delivered` | the event left the server and Sentry did not accept it: a wrong DSN, a host out of reach, a closed project, a quota |
+| `not_configured` | no DSN is set |
+
+Telling `sent` from `not_delivered` needs `sentry/sentry` 4, where the answer of the transport can be read. With an older SDK the event id alone decides: `sent` with an id, `dropped` without. `Witify\Devops\Actions\SendSentryTestEventAction::handle()` returns the outcome as a `SentryTestResultData`.
 
 ### Echo test
 
@@ -378,6 +428,7 @@ php artisan vendor:publish --tag="devops-config"
 | `sentry_additional_dsns` | `env('SENTRY_FRONTEND_DSN') ?: env('VITE_SENTRY_DSN')`, when set | DSNs of the other Sentry projects, such as the frontend one |
 | `github_repository` | `env('DEVOPS_GITHUB_REPOSITORY')` | GitHub repository as `owner/repo`, which wins over `.git/config` |
 | `backup_disk` | `backup` | filesystem disk whose `bucket` is reported |
+| `storage_disks` | `null` | disks that hold the application's files, read by the « Object storage » integration; `null` reads the default, `private` and `brand` disks |
 | `console.path` | `devops` | path of the developer console, `null` disables it |
 | `console.health_path` | `status` | path of the laravel-health results page, `null` disables it |
 | `console.middleware` | `['web', 'auth']` | middleware of both console pages |

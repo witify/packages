@@ -37,7 +37,19 @@ return [
     'backup_disk' => 'backup',
 
     /*
-     * Developer console: a page listing the monitoring tools installed in the application.
+     * Filesystem disks that hold the files of the application. The developer console
+     * reports the « Object storage » integration as configured when one of them is an
+     * S3 disk. Null reads the default disk and the disks named by `filesystems.private`
+     * and `filesystems.brand`, when the application has them.
+     */
+    'storage_disks' => null,
+
+    /*
+     * Developer console: a page listing the monitoring tools installed in the application,
+     * the latest health results check by check, and the integrations of the deployment
+     * (Sentry, mail, backups, object storage, queue, realtime: whether each is configured,
+     * never a value). Add or hide an integration with Witify\Devops\Integrations.
+     *
      * `path` serves the console and `health_path` the results page of laravel-health;
      * null disables either page. Add the middleware that restricts them to your
      * administrators. `links` overrides or adds tool URLs, e.g. ['logs' => '/my-logs'].

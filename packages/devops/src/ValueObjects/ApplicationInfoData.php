@@ -31,6 +31,9 @@ final class ApplicationInfoData
 
     public HostingData $hosting;
 
+    /** The release the application serves, as it names it itself (`config('app.version')`); null when it names none. */
+    public ?string $appVersion;
+
     /**
      * @param  list<int>  $sentryProjectIds
      */
@@ -46,8 +49,10 @@ final class ApplicationInfoData
         bool $routesCached,
         ?string $githubRepository,
         array $sentryProjectIds,
-        HostingData $hosting
+        HostingData $hosting,
+        ?string $appVersion = null
     ) {
+        $this->appVersion = $appVersion;
         $this->name = $name;
         $this->environment = $environment;
         $this->version = $version;

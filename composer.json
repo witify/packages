@@ -11,6 +11,7 @@
         "laravel/pint": "^1.13",
         "orchestra/testbench": "^10.0",
         "phpunit/phpunit": "^11.5",
+        "sentry/sentry": "^4.0",
         "witify/devops": "@dev",
         "witify/notifications": "@dev",
         "witify/support": "@dev"
