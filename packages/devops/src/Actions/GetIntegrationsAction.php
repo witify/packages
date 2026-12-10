@@ -46,10 +46,10 @@ class GetIntegrationsAction
         self::AI_PROVIDER,
     ];
 
-    /** The settings an S3 client cannot work without. */
-    private const S3_REQUIRED = ['key', 'secret', 'region', 'bucket'];
+    /** The settings an S3 client cannot work without, whatever gives it its credentials. */
+    private const S3_REQUIRED = ['region', 'bucket'];
 
-    /** The broadcasters a browser connects to, with the credentials each needs. */
+    /** The drivers of the broadcasters a browser connects to, with the credentials each needs. */
     private const BROADCASTERS = ['reverb', 'pusher', 'ably'];
 
     /**
@@ -121,9 +121,12 @@ class GetIntegrationsAction
     }
 
     /**
-     * Whether the disk exists and, for an S3 disk, has the four settings its
-     * client needs. A disk of another driver (local, sftp) is configured as
-     * soon as it is declared.
+     * Whether the disk exists and, for an S3 disk, has what its client needs:
+     * a region and a bucket, and its key and secret together or neither. An S3
+     * disk without static keys is one whose credentials come from elsewhere (an
+     * IAM role, the `credentials` provider of the disk, the SDK's own chain),
+     * which Laravel supports; a key without its secret is a mistake. A disk of
+     * another driver (local, sftp) is configured as soon as it is declared.
      *
      * @param  mixed  $disk
      */
@@ -149,7 +152,7 @@ class GetIntegrationsAction
             }
         }
 
-        return true;
+        return $this->filled($config['key'] ?? null) === $this->filled($config['secret'] ?? null);
     }
 
     /**
@@ -174,19 +177,25 @@ class GetIntegrationsAction
         return false;
     }
 
+    /**
+     * Read from the driver of the default connection, as the Echo test does
+     * (GetEchoClientConfigAction): a connection may have any name.
+     */
     private function realtimeIsConfigured(): bool
     {
-        $connection = config('broadcasting.default');
+        $name = config('broadcasting.default');
+        $connection = $this->filled($name) ? config("broadcasting.connections.{$name}") : null;
+        $driver = is_array($connection) ? ($connection['driver'] ?? null) : null;
 
-        if (! in_array($connection, self::BROADCASTERS, true)) {
+        if (! is_array($connection) || ! in_array($driver, self::BROADCASTERS, true)) {
             return false;
         }
 
         // Ably takes one key; Reverb and Pusher an application id, a key and a secret.
-        $required = $connection === 'ably' ? ['key'] : ['key', 'secret', 'app_id'];
+        $required = $driver === 'ably' ? ['key'] : ['key', 'secret', 'app_id'];
 
         foreach ($required as $setting) {
-            if (! $this->filled(config("broadcasting.connections.{$connection}.{$setting}"))) {
+            if (! $this->filled($connection[$setting] ?? null)) {
                 return false;
             }
         }

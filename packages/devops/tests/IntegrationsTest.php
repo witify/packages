@@ -97,13 +97,31 @@ class IntegrationsTest extends TestCase
         $this->assertTrue($this->integrations()[GetIntegrationsAction::SENTRY_BACKEND]);
     }
 
-    public function test_an_s3_backup_disk_needs_its_four_settings(): void
+    public function test_an_s3_backup_disk_needs_its_region_and_bucket_and_never_half_a_key_pair(): void
     {
         foreach (['key', 'secret', 'region', 'bucket'] as $missing) {
             config()->set('filesystems.disks.backup', array_merge(self::S3_DISK, [$missing => '']));
 
             $this->assertFalse($this->integrations()[GetIntegrationsAction::BACKUPS], "Without its {$missing}");
         }
+    }
+
+    public function test_an_s3_backup_disk_may_take_its_credentials_from_elsewhere_than_static_keys(): void
+    {
+        // An IAM role or the SDK's own chain: neither key nor secret.
+        config()->set('filesystems.disks.backup', array_merge(self::S3_DISK, ['key' => null, 'secret' => null]));
+
+        $this->assertTrue($this->integrations()[GetIntegrationsAction::BACKUPS]);
+
+        // The disk's own credentials provider.
+        config()->set('filesystems.disks.backup', ['driver' => 's3', 'credentials' => 'instance', 'region' => 'ca-central-1', 'bucket' => 'bucket-name']);
+
+        $this->assertTrue($this->integrations()[GetIntegrationsAction::BACKUPS]);
+
+        // No bucket: nothing to write to, whoever signs the requests.
+        config()->set('filesystems.disks.backup', ['driver' => 's3', 'credentials' => 'instance', 'region' => 'ca-central-1']);
+
+        $this->assertFalse($this->integrations()[GetIntegrationsAction::BACKUPS]);
     }
 
     public function test_a_backup_disk_of_another_driver_is_configured_once_declared(): void
@@ -149,6 +167,25 @@ class IntegrationsTest extends TestCase
         config()->set('broadcasting.connections.ably', ['driver' => 'ably', 'key' => 'ably-key']);
 
         $this->assertTrue($this->integrations()[GetIntegrationsAction::REALTIME]);
+    }
+
+    public function test_the_realtime_reads_the_driver_of_the_connection_whatever_its_name(): void
+    {
+        config()->set('broadcasting.default', 'websockets');
+        config()->set('broadcasting.connections.websockets', ['driver' => 'pusher', 'key' => 'app-key', 'secret' => 'app-secret', 'app_id' => 'app-id']);
+
+        $this->assertTrue($this->integrations()[GetIntegrationsAction::REALTIME]);
+
+        // A connection named after a broadcaster whose driver is none a browser reaches.
+        config()->set('broadcasting.default', 'pusher');
+        config()->set('broadcasting.connections.pusher', ['driver' => 'log', 'key' => 'app-key', 'secret' => 'app-secret', 'app_id' => 'app-id']);
+
+        $this->assertFalse($this->integrations()[GetIntegrationsAction::REALTIME]);
+
+        // A default that names no connection.
+        config()->set('broadcasting.default', 'missing');
+
+        $this->assertFalse($this->integrations()[GetIntegrationsAction::REALTIME]);
     }
 
     public function test_the_ai_provider_shows_only_with_an_ai_configuration(): void

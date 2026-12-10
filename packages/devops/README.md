@@ -328,10 +328,10 @@ The console lists the outside services the deployment is configured for. Each li
 | `sentry_frontend` | `devops.sentry_additional_dsns` holds a DSN |
 | `mail` | the default mailer is neither `log` nor `array` |
 | `portal_token` | `devops.token` is filled |
-| `backups` | the disk `devops.backup_disk` is declared; an S3 disk also needs its key, secret, region and bucket |
+| `backups` | the disk `devops.backup_disk` is declared; an S3 disk also needs its region and bucket, and its key and secret together or neither (an IAM role, a `credentials` provider) |
 | `object_storage` | a disk of `devops.storage_disks` is an S3 disk; by default the default disk and the disks named by `filesystems.private` and `filesystems.brand` |
 | `queue_worker` | the default queue connection is not `sync` |
-| `realtime` | the default broadcaster is Reverb, Pusher or Ably, with its credentials |
+| `realtime` | the driver of the default broadcasting connection, whatever its name, is Reverb, Pusher or Ably, with its credentials |
 | `ai_provider` | the default provider of `config/ai.php` has a key; the line is hidden when the application has no `ai` configuration |
 
 An application adds its own integrations, replaces a detected one or hides one from a service provider:
