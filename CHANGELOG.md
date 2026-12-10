@@ -4,6 +4,8 @@ All notable changes to the packages are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.11.0] - 2026-12-10
+
 ### Added
 
 - `witify/devops`: the developer console lists the integrations of the deployment (Sentry server and browser, mail, Witify portal, backups, object storage, queue worker, realtime, AI provider) with whether each is configured. It reads the configuration at run time and shows a boolean, never a value. `Witify\Devops\Integrations::register()` adds an integration or replaces a detected one, `Integrations::forget()` hides one, and `GetIntegrationsAction` returns the list. `devops.storage_disks` names the disks the « Object storage » line reads.
