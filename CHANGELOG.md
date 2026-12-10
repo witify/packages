@@ -4,6 +4,10 @@ All notable changes to the packages are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Changed
+
+- `witify/devops`: the README tells to send the laravel-health and laravel-backup mails to `env('HEALTH_NOTIFICATIONS_MAIL_TO', 'monitoring@witify.io')` and `env('BACKUP_NOTIFICATIONS_MAIL_TO', 'monitoring@witify.io')`, in place of the `your@example.com` of the published config.
+
 ## [1.11.0] - 2026-12-10
 
 ### Added

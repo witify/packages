@@ -48,6 +48,23 @@ php artisan migrate
 
 The default result store keeps the results in the database. Both the migration and the config are documented in the [laravel-health docs](https://spatie.be/docs/laravel-health).
 
+The published config sends the failure mails to `your@example.com`, an address nobody reads. Replace it in `config/health.php` so the alerts reach the monitoring group:
+
+```php
+'mail' => [
+    'to' => env('HEALTH_NOTIFICATIONS_MAIL_TO', 'monitoring@witify.io'),
+    // ...
+],
+```
+
+When the application uses `spatie/laravel-backup`, do the same in `config/backup.php`, under `notifications.mail`:
+
+```php
+'to' => env('BACKUP_NOTIFICATIONS_MAIL_TO', 'monitoring@witify.io'),
+```
+
+`monitoring@witify.io` is the Google group that receives the alerts of every application: change its members, not the code, when the team changes. Set the variable only for a deployment whose alerts go elsewhere.
+
 ### 2. Register the checks
 
 Checks are project configuration, so the application registers them, not the package. Create `app/Providers/HealthServiceProvider.php`:
