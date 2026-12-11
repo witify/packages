@@ -116,7 +116,7 @@ Keep only the checks that apply. An application without a queue worker has no `Q
 
 `MailCheck` verifies that the application sends its emails. In production it fails when the default mailer is `log` or `array`, which record the emails instead of sending them. With an SMTP mailer it also connects, starts TLS and logs in, then disconnects, without sending an email. See [Mail check](#mail-check).
 
-On Laravel Cloud, leave out `UsedDiskSpaceCheck`: the disk is the container's, rebuilt on every deploy and filled mostly by the deployed image, so its percentage warns about nothing you can act on. Laravel 11 and later detect Cloud with `laravel_cloud()`, for example `laravel_cloud() ? null : UsedDiskSpaceCheck::new()` in a list you filter.
+On Laravel Cloud, the package removes `CpuCheck` (and any `CpuLoadCheck`) and `UsedDiskSpaceCheck` from the registered checks. In a container, the CPU load and the number of cores are those of the shared host, and the disk is rebuilt on every deploy and filled mostly by the deployed image: neither warns about something you can act on. Keep them in the list: they still run on a Forge server.
 
 `BackupsCheck::onDisk()` builds the disk at boot, so an S3 disk without credentials crashes every request. Register the backup checks only when the disk is configured, for example `if (filled(config('filesystems.disks.backup.region')))`.
 

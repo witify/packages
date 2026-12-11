@@ -6,6 +6,7 @@ All notable changes to the packages are documented here. The format follows [Kee
 
 ### Changed
 
+- `witify/devops`: on Laravel Cloud, the package removes `CpuCheck` (and any `CpuLoadCheck`) and `UsedDiskSpaceCheck` from the registered checks once the application has booted. A container reads the CPU load and the cores of the shared host, and a disk rebuilt on every deploy, so these checks failed with nothing to act on. A project keeps one list of checks for Forge and for Laravel Cloud.
 - `witify/devops`: the README tells to send the laravel-health and laravel-backup mails to `env('HEALTH_NOTIFICATIONS_MAIL_TO', 'monitoring@witify.io')` and `env('BACKUP_NOTIFICATIONS_MAIL_TO', 'monitoring@witify.io')`, in place of the `your@example.com` of the published config.
 
 ## [1.11.0] - 2026-12-10

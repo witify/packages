@@ -3,6 +3,7 @@
 namespace Witify\Devops;
 
 use Illuminate\Support\ServiceProvider;
+use Witify\Devops\Actions\RemoveHostChecksOnLaravelCloudAction;
 
 class DevopsServiceProvider extends ServiceProvider
 {
@@ -17,6 +18,9 @@ class DevopsServiceProvider extends ServiceProvider
         $this->loadRoutesFrom(__DIR__ . '/../routes/web.php');
         $this->loadTranslationsFrom(__DIR__ . '/../lang', 'devops');
         $this->loadViewsFrom(__DIR__ . '/../resources/views', 'devops');
+
+        // The application registers its checks when its own providers boot.
+        $this->app->booted(fn () => $this->app->make(RemoveHostChecksOnLaravelCloudAction::class)->handle());
 
         if ($this->app->runningInConsole()) {
             $this->publishes([
